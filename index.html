@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio Virtual SEB-LIN</title>
+    <!-- Bootstrap & Iconos -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <style>
+        :root {
+            --cable-fase-off: #7f8c8d;
+            --cable-fase-on: #e74c3c; /* Rojo cuando hay corriente */
+            --cable-neutro: #3498db;  /* Azul */
+            --bg-dark: #2c3e50;
+            --panel: #34495e;
+        }
+
+        body {
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* --- SECCIÓN TEÓRICA --- */
+        .card-cable {
+            transition: transform 0.3s;
+            cursor: pointer;
+            border: none;
+            overflow: hidden;
+        }
+        .card-cable:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.15); }
+        
+        .cable-visual {
+            height: 8px;
+            width: 100%;
+            border-radius: 4px;
+            margin: 15px 0;
+            position: relative;
+        }
+        .cable-visual::after { /* Efecto de cobre adentro */
+            content: '';
+            position: absolute;
+            left: 0; top: 2px;
+            height: 4px; width: 100%;
+            background: rgba(255,255,255,0.3);
+            border-radius: 4px;
+        }
+
+        /* --- SIMULADOR --- */
+        .simulador-container {
+            background-color: var(--bg-dark);
+            border-radius: 15px;
+            padding: 30px;
+            position: relative;
+            min-height: 500px;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        /* Componentes */
+        .componente {
+            background: white;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            position: absolute;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            width: 100px;
+            user-select: none;
+        }
+
+        .fuente { top: 50px; left: 50px; border: 3px solid #f1c40f; }
+        .disyuntor { top: 50px; left: 250px; cursor: pointer; transition: 0.2s; }
+        .interruptor { top: 250px; left: 250px; cursor: pointer; transition: 0.2s; }
+        .foco-base { top: 250px; left: 500px; background: transparent; box-shadow: none; }
+
+        /* Foco */
+        .bombilla {
+            font-size: 80px;
+            color: #555;
+            transition: all 0.3s ease;
+        }
+        .bombilla.encendida {
+            color: #f1c40f;
+            text-shadow: 0 0 30px #f1c40f, 0 0 60px #f39c12;
+        }
+
+        /* Palancas (Switches) */
+        .palanca {
+            width: 40px; height: 20px;
+            background: #ccc;
+            border-radius: 10px;
+            margin: 0 auto;
+            position: relative;
+        }
+        .palanca::after {
+            content: '';
+            position: absolute;
+            left: 2px; top: 2px;
+            width: 16px; height: 16px;
+            background: #777;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+        .activo .palanca { background: #a3e4d7; }
+        .activo .palanca::after { left: 22px; background: #1abc9c; }
+
+        /* Cables (Wiring) */
+        .cable {
+            position: absolute;
+            z-index: 1;
+            transition: background-color 0.4s;
+        }
+        
+        /* Definición de rutas de cables */
+        /* Fase: Fuente -> Disyuntor */
+        #c1 { top: 75px; left: 150px; width: 100px; height: 4px; background: var(--cable-fase-off); }
+        
+        /* Fase: Disyuntor -> Interruptor (Bajada) */
+        #c2 { top: 110px; left: 298px; width: 4px; height: 140px; background: var(--cable-fase-off); }
+        
+        /* Retorno: Interruptor -> Foco */
+        #c3 { top: 298px; left: 350px; width: 150px; height: 4px; background: var(--cable-fase-off); }
+        
+        /* Neutro: Fuente -> Foco (Directo por arriba) */
+        #c4 { top: 60px; left: 150px; width: 400px; height: 4px; background: var(--cable-neutro); } /* Horizontal largo */
+        #c5 { top: 60px; left: 550px; width: 4px; height: 200px; background: var(--cable-neutro); } /* Bajada al foco */
+
+        .label-cable {
+            position: absolute;
+            color: rgba(255,255,255,0.5);
+            font-size: 0.7rem;
+        }
+
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark bg-primary shadow mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1 fw-bold"><i class="bi bi-tools"></i> SEB-LIN Lab</span>
+            <span class="text-white small">Módulo Didáctico</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        
+        <!-- SECCIÓN 1: TEORÍA DE COLORES -->
+        <div class="row mb-5 text-center">
+            <div class="col-12 mb-3">
+                <h2 class="fw-bold text-dark">Código de Colores (Norma NB 777)</h2>
+                <p class="text-muted">Pasa el mouse sobre las tarjetas para aprender.</p>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card card-cable p-3 shadow-sm">
+                    <h5 class="fw-bold text-danger">FASE (Línea)</h5>
+                    <div class="cable-visual" style="background-color: #d32f2f;"></div>
+                    <p class="small text-muted">Es el cable peligroso que transporta la corriente. Puede ser Rojo, Negro o Marrón.</p>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card card-cable p-3 shadow-sm">
+                    <h5 class="fw-bold text-primary">NEUTRO</h5>
+                    <div class="cable-visual" style="background-color: #1976d2;"></div>
+                    <p class="small text-muted">Es el retorno de la corriente. Debe ser de color Azul Claro o Blanco.</p>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card card-cable p-3 shadow-sm">
+                    <h5 class="fw-bold text-success">TIERRA</h5>
+                    <div class="cable-visual" style="background: repeating-linear-gradient(45deg, #2ecc71, #2ecc71 10px, #f1c40f 10px, #f1c40f 20px);"></div>
+                    <p class="small text-muted">Protección para las personas. Es Verde y Amarillo.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN 2: SIMULADOR -->
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="fw-bold">Simulador de Circuito Simple</h3>
+                    <button class="btn btn-outline-dark btn-sm" onclick="resetSimulador()"><i class="bi bi-arrow-counterclockwise"></i> Reiniciar</button>
+                </div>
+
+                <div class="simulador-container">
+                    
+                    <!-- CABLES -->
+                    <div id="c1" class="cable" title="Fase Principal"></div>
+                    <div id="c2" class="cable" title="Fase Bajada"></div>
+                    <div id="c3" class="cable" title="Retorno"></div>
+                    <div id="c4" class="cable" title="Neutro Principal"></div>
+                    <div id="c5" class="cable" title="Neutro Bajada"></div>
+                    
+                    <span class="label-cable" style="top:40px; left:350px;">NEUTRO (Directo)</span>
+                    <span class="label-cable" style="top:85px; left:180px;">FASE</span>
+
+                    <!-- COMPONENTES -->
+                    <div class="componente fuente">
+                        <i class="bi bi-lightning-charge-fill text-warning fs-3"></i>
+                        <div class="fw-bold small">RED 220V</div>
+                    </div>
+
+                    <div class="componente disyuntor" id="btnDisyuntor" onclick="toggleDisyuntor()">
+                        <div class="fw-bold small mb-1">Termomagnética</div>
+                        <div class="palanca"></div>
+                        <small class="text-muted status-text">OFF</small>
+                    </div>
+
+                    <div class="componente interruptor" id="btnInterruptor" onclick="toggleInterruptor()">
+                        <div class="fw-bold small mb-1">Interruptor</div>
+                        <div class="palanca"></div>
+                        <small class="text-muted status-text">OFF</small>
+                    </div>
+
+                    <div class="componente foco-base">
+                        <i class="bi bi-lightbulb-fill bombilla" id="foco"></i>
+                        <div class="text-white small mt-2">Lámpara</div>
+                    </div>
+
+                </div>
+                
+                <div class="alert alert-info mt-3 shadow-sm border-0">
+                    <i class="bi bi-info-circle-fill me-2"></i> <strong>Instrucciones:</strong> 
+                    1. Sube la palanca de la <b>Termomagnética</b> para dar energía. 
+                    2. Presiona el <b>Interruptor</b> para cerrar el circuito y encender la luz.
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LÓGICA DEL SIMULADOR -->
+    <script>
+        // Estado del sistema
+        let energiaPrincipal = true; // La red de la calle siempre tiene energía
+        let disyuntorActivo = false;
+        let interruptorActivo = false;
+
+        function toggleDisyuntor() {
+            disyuntorActivo = !disyuntorActivo;
+            actualizarGraficos();
+        }
+
+        function toggleInterruptor() {
+            interruptorActivo = !interruptorActivo;
+            actualizarGraficos();
+        }
+
+        function actualizarGraficos() {
+            const root = document.documentElement;
+            const rojoVivo = '#e74c3c';
+            const grisMuerto = '#7f8c8d';
+
+            // 1. Actualizar botones visualmente
+            actualizarBoton('btnDisyuntor', disyuntorActivo);
+            actualizarBoton('btnInterruptor', interruptorActivo);
+
+            // 2. Lógica del Flujo Eléctrico
+            
+            // C1: Cable de la calle al disyuntor (Siempre tiene energía si hay red)
+            document.getElementById('c1').style.backgroundColor = rojoVivo;
+
+            // C2: Del disyuntor al interruptor
+            if (disyuntorActivo) {
+                document.getElementById('c2').style.backgroundColor = rojoVivo;
+            } else {
+                document.getElementById('c2').style.backgroundColor = grisMuerto;
+            }
+
+            // C3: Del interruptor al foco (Retorno)
+            // Solo tiene energía si el disyuntor ESTÁ ARRIBA y el interruptor CERRADO
+            if (disyuntorActivo && interruptorActivo) {
+                document.getElementById('c3').style.backgroundColor = rojoVivo;
+                document.getElementById('foco').classList.add('encendida');
+            } else {
+                document.getElementById('c3').style.backgroundColor = grisMuerto;
+                document.getElementById('foco').classList.remove('encendida');
+            }
+        }
+
+        function actualizarBoton(id, estado) {
+            const el = document.getElementById(id);
+            const texto = el.querySelector('.status-text');
+            if (estado) {
+                el.classList.add('activo');
+                texto.innerText = 'ON';
+                texto.classList.remove('text-muted');
+                texto.classList.add('text-success');
+            } else {
+                el.classList.remove('activo');
+                texto.innerText = 'OFF';
+                texto.classList.add('text-muted');
+                texto.classList.remove('text-success');
+            }
+        }
+
+        function resetSimulador() {
+            disyuntorActivo = false;
+            interruptorActivo = false;
+            actualizarGraficos();
+        }
+
+        // Iniciar
+        actualizarGraficos();
+
+    </script>
+</body>
+</html>
